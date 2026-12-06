@@ -1,6 +1,6 @@
 'use strict';
 
-/* 1. Загрузка направлений питания из data/categories.json через fetch */
+/* 1. Загрузка направлений питания из data/categories.json в карточки и в <select> формы */
 
 const CATEGORIES_URL = 'data/categories.json';
 
@@ -18,6 +18,8 @@ const categoriesList = document.querySelector('[data-categories-list]');
 const categoriesStatus = document.querySelector('[data-categories-status]');
 const categoriesRetry = document.querySelector('[data-categories-retry]');
 const categoryTemplate = document.querySelector('#category-card-template');
+const orderProgramSelect = document.querySelector('[data-order-program]');
+const orderProgramStatus = document.querySelector('[data-order-program-status]');
 
 if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
   const createCategoryCard = (category) => {
@@ -30,20 +32,55 @@ if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
     return card;
   };
 
+  const renderProgramOptions = (categories) => {
+    if (!orderProgramSelect || !orderProgramStatus) {
+      return;
+    }
+
+    if (categories.length === 0) {
+      orderProgramSelect.replaceChildren(new Option('Программы пока недоступны', ''));
+      orderProgramSelect.disabled = true;
+      orderProgramStatus.textContent = 'Список программ пока пуст.';
+      return;
+    }
+
+    const options = [
+      new Option('Выберите программу питания', ''),
+      ...categories.map((category) => new Option(category.title, category.id)),
+    ];
+
+    orderProgramSelect.replaceChildren(...options);
+    orderProgramSelect.disabled = false;
+    orderProgramStatus.textContent = '';
+  };
+
   const loadCategories = async () => {
     categoriesList.setAttribute('aria-busy', 'true');
     categoriesStatus.textContent = 'Загружаем направления питания…';
     categoriesRetry.hidden = true;
+
+    if (orderProgramSelect && orderProgramStatus) {
+      orderProgramSelect.disabled = true;
+      orderProgramSelect.replaceChildren(new Option('Загружаем программы…', ''));
+      orderProgramStatus.textContent = 'Загружаем список программ питания…';
+    }
 
     try {
       const categories = await fetchCategories();
 
       categoriesList.replaceChildren(...categories.map(createCategoryCard));
       categoriesStatus.textContent = categories.length === 0 ? 'Направления пока не добавлены' : '';
+      renderProgramOptions(categories);
     } catch (error) {
       console.error('Не удалось загрузить направления питания:', error);
       categoriesStatus.textContent = 'Не удалось загрузить направления питания. Проверьте соединение и попробуйте ещё раз.';
       categoriesRetry.hidden = false;
+
+      if (orderProgramSelect && orderProgramStatus) {
+        orderProgramSelect.replaceChildren(new Option('Не удалось загрузить программы', ''));
+        orderProgramSelect.disabled = true;
+        orderProgramStatus.textContent = 'Не удалось загрузить программы. Нажмите «Повторить» в блоке «Направления питания».';
+      }
     } finally {
       categoriesList.removeAttribute('aria-busy');
     }

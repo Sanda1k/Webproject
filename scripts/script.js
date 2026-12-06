@@ -216,3 +216,169 @@ if (faqSearchInput && faqItems.length > 0 && faqStatus) {
   faqSearchInput.addEventListener('input', filterFaqItems);
   filterFaqItems();
 }
+
+/* 4. Сценарий 3: проверка формы заказа и сбор данных через FormData */
+
+const orderForm = document.querySelector('[data-order-form]');
+const orderStatus = document.querySelector('[data-order-status]');
+const orderResult = document.querySelector('[data-order-result]');
+const orderJson = document.querySelector('[data-order-json]');
+
+if (orderForm && orderStatus && orderResult && orderJson) {
+  const nameField = orderForm.elements.name;
+  const startDateField = orderForm.elements.start_date;
+
+  const getTodayLocalIso = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const checkCustomOrderRules = () => {
+    if (nameField) {
+      const isBlankName = nameField.value !== '' && nameField.value.trim() === '';
+      nameField.setCustomValidity(isBlankName ? 'Имя не может состоять из одних пробелов' : '');
+    }
+
+    if (startDateField) {
+      const isPastDate = startDateField.value !== '' && startDateField.value < getTodayLocalIso();
+      startDateField.setCustomValidity(isPastDate ? 'Дата начала доставки не может быть в прошлом' : '');
+    }
+  };
+
+  const getErrorMessage = (field) => {
+    const { validity } = field;
+
+    if (validity.valid) {
+      return '';
+    }
+
+    if (validity.valueMissing) {
+      if (field.name === 'program') {
+        return 'Выберите программу питания из списка';
+      }
+      if (field.name === 'terms_agreed') {
+        return 'Подтвердите согласие с условиями сотрудничества';
+      }
+      return 'Заполните это поле';
+    }
+
+    if (validity.tooShort) {
+      return `Минимум ${field.minLength} символа, сейчас ${field.value.length}`;
+    }
+
+    if (validity.patternMismatch) {
+      return 'Введите корректный номер телефона (от 10 до 18 символов)';
+    }
+
+    if (validity.rangeUnderflow) {
+      return `Количество дней должно быть не меньше ${field.min}`;
+    }
+
+    if (validity.rangeOverflow) {
+      return `Количество дней должно быть не больше ${field.max}`;
+    }
+
+    if (validity.stepMismatch || validity.badInput) {
+      return 'Укажите целое число дней';
+    }
+
+    return field.validationMessage;
+  };
+
+  const validateField = (field) => {
+    const message = getErrorMessage(field);
+    const errorNode = field.closest('[data-field]')?.querySelector('[data-error]');
+
+    if (errorNode) {
+      errorNode.textContent = message;
+    }
+
+    if (message) {
+      field.setAttribute('aria-invalid', 'true');
+    } else {
+      field.removeAttribute('aria-invalid');
+    }
+
+    return message === '';
+  };
+
+  const validateForm = () => {
+    let firstInvalid = null;
+
+    Array.from(orderForm.elements).forEach((field) => {
+      if (!field.willValidate) {
+        return;
+      }
+
+      if (!validateField(field) && !firstInvalid) {
+        firstInvalid = field;
+      }
+    });
+
+    return firstInvalid;
+  };
+
+  const collectOrderData = () => {
+    const formData = new FormData(orderForm);
+
+    return {
+      name: String(formData.get('name') ?? '').trim(),
+      phone: String(formData.get('phone') ?? '').trim(),
+      program: String(formData.get('program') ?? ''),
+      startDate: String(formData.get('start_date') ?? ''),
+      days: Number(formData.get('days')),
+      testDay: formData.get('test_day') !== null,
+      termsAgreed: formData.get('terms_agreed') !== null,
+    };
+  };
+
+  const handleFieldRevalidation = (event) => {
+    const field = event.target;
+    checkCustomOrderRules();
+
+    if (field.willValidate && field.getAttribute('aria-invalid') === 'true') {
+      validateField(field);
+    }
+  };
+
+  orderForm.addEventListener('input', handleFieldRevalidation);
+  orderForm.addEventListener('change', handleFieldRevalidation);
+
+  orderForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    checkCustomOrderRules();
+
+    const firstInvalid = validateForm();
+
+    if (firstInvalid) {
+      orderStatus.textContent = '';
+      orderResult.hidden = true;
+      firstInvalid.focus();
+      return;
+    }
+
+    const orderData = collectOrderData();
+    orderJson.textContent = JSON.stringify(orderData, null, 2);
+    orderResult.hidden = false;
+    orderStatus.textContent = 'Заявка проверена и готова к отправке!';
+  });
+
+  orderForm.addEventListener('reset', () => {
+    Array.from(orderForm.elements).forEach((field) => {
+      if (field.willValidate) {
+        field.setCustomValidity('');
+        field.removeAttribute('aria-invalid');
+      }
+    });
+
+    orderForm.querySelectorAll('[data-error]').forEach((errorNode) => {
+      errorNode.textContent = '';
+    });
+
+    orderStatus.textContent = '';
+    orderResult.hidden = true;
+  });
+}

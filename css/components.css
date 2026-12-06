@@ -1173,3 +1173,13 @@
   font-size: 0.875rem;
   line-height: 1.4;
 }
+
+/* Доработки по замечаниям к практике №5 */
+[data-categories-retry][hidden] {
+  display: none;
+}
+
+.faq__search-input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

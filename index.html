@@ -313,7 +313,7 @@
                 >
                 <p class="order-form__error" id="client-name-error" data-error></p>
               </div>
-
+              
               <div class="order-form__field" data-field>
                 <label class="order-form__label" for="client-phone">Номер телефона</label>
                 <input
@@ -324,10 +324,10 @@
                   placeholder="+38 (097) 214-06-32"
                   autocomplete="tel"
                   required
-                  pattern="^\+?[0-9\s\-\(\)]{10,18}$"
+                  pattern="^\+?[0-9\s\-\(\)]{10,22}$"
                   aria-describedby="client-phone-hint client-phone-error"
                 >
-                <p class="order-form__hint" id="client-phone-hint">От 10 до 18 символов: цифры, пробелы, скобки и знак +</p>
+                <p class="order-form__hint" id="client-phone-hint">От 10 до 15 цифр (можно использовать +, пробелы, скобки и дефисы)</p>
                 <p class="order-form__error" id="client-phone-error" data-error></p>
               </div>
 

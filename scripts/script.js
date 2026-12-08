@@ -20,6 +20,7 @@ const categoriesRetry = document.querySelector('[data-categories-retry]');
 const categoryTemplate = document.querySelector('#category-card-template');
 const orderProgramSelect = document.querySelector('[data-order-program]');
 const orderProgramStatus = document.querySelector('[data-order-program-status]');
+const orderStatus = document.querySelector('[data-order-status]');
 
 if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
   const createCategoryCard = (category) => {
@@ -40,6 +41,7 @@ if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
     if (categories.length === 0) {
       orderProgramSelect.replaceChildren(new Option('Программы пока недоступны', ''));
       orderProgramSelect.disabled = true;
+      orderProgramSelect.dataset.state = 'empty';
       orderProgramStatus.textContent = 'Список программ пока пуст.';
       return;
     }
@@ -51,7 +53,19 @@ if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
 
     orderProgramSelect.replaceChildren(...options);
     orderProgramSelect.disabled = false;
+    orderProgramSelect.dataset.state = 'ready';
+    orderProgramSelect.removeAttribute('aria-invalid');
     orderProgramStatus.textContent = '';
+
+    const programErrorNode = orderProgramSelect.closest('[data-field]')?.querySelector('[data-error]');
+    if (programErrorNode) {
+      programErrorNode.textContent = '';
+    }
+
+    if (orderStatus && orderStatus.classList.contains('order-form__status--error')) {
+      orderStatus.textContent = '';
+      orderStatus.classList.remove('order-form__status--error');
+    }
   };
 
   const loadCategories = async () => {
@@ -61,6 +75,7 @@ if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
 
     if (orderProgramSelect && orderProgramStatus) {
       orderProgramSelect.disabled = true;
+      orderProgramSelect.dataset.state = 'loading';
       orderProgramSelect.replaceChildren(new Option('Загружаем программы…', ''));
       orderProgramStatus.textContent = 'Загружаем список программ питания…';
     }
@@ -79,6 +94,7 @@ if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
       if (orderProgramSelect && orderProgramStatus) {
         orderProgramSelect.replaceChildren(new Option('Не удалось загрузить программы', ''));
         orderProgramSelect.disabled = true;
+        orderProgramSelect.dataset.state = 'error';
         orderProgramStatus.textContent = 'Не удалось загрузить программы. Нажмите «Повторить» в блоке «Направления питания».';
       }
     } finally {
@@ -220,12 +236,12 @@ if (faqSearchInput && faqItems.length > 0 && faqStatus) {
 /* 4. Сценарий 3: проверка формы заказа и сбор данных через FormData */
 
 const orderForm = document.querySelector('[data-order-form]');
-const orderStatus = document.querySelector('[data-order-status]');
 const orderResult = document.querySelector('[data-order-result]');
 const orderJson = document.querySelector('[data-order-json]');
 
 if (orderForm && orderStatus && orderResult && orderJson) {
   const nameField = orderForm.elements.name;
+  const phoneField = orderForm.elements.phone;
   const startDateField = orderForm.elements.start_date;
 
   const getTodayLocalIso = () => {
@@ -240,6 +256,21 @@ if (orderForm && orderStatus && orderResult && orderJson) {
     if (nameField) {
       const isBlankName = nameField.value !== '' && nameField.value.trim() === '';
       nameField.setCustomValidity(isBlankName ? 'Имя не может состоять из одних пробелов' : '');
+    }
+
+    if (phoneField) {
+      const rawPhone = phoneField.value.trim();
+      const digitsOnly = rawPhone.replace(/\D/g, '');
+      const hasInvalidDigitCount =
+        rawPhone !== '' &&
+        !phoneField.validity.patternMismatch &&
+        (digitsOnly.length < 10 || digitsOnly.length > 15);
+
+      phoneField.setCustomValidity(
+        hasInvalidDigitCount
+          ? `Номер телефона должен содержать от 10 до 15 цифр (сейчас ${digitsOnly.length})`
+          : ''
+      );
     }
 
     if (startDateField) {
@@ -270,7 +301,7 @@ if (orderForm && orderStatus && orderResult && orderJson) {
     }
 
     if (validity.patternMismatch) {
-      return 'Введите корректный номер телефона (от 10 до 18 символов)';
+      return 'Допустимы только цифры (10–15), пробелы, скобки, дефисы и знак +';
     }
 
     if (validity.rangeUnderflow) {
@@ -352,11 +383,38 @@ if (orderForm && orderStatus && orderResult && orderJson) {
     checkCustomOrderRules();
 
     const firstInvalid = validateForm();
+    const isProgramUnavailable = Boolean(orderProgramSelect && orderProgramSelect.disabled);
 
-    if (firstInvalid) {
-      orderStatus.textContent = '';
+    if (firstInvalid || isProgramUnavailable) {
       orderResult.hidden = true;
-      firstInvalid.focus();
+
+      if (isProgramUnavailable) {
+        const programErrorNode = orderProgramSelect.closest('[data-field]')?.querySelector('[data-error]');
+        let unavailableMessage =
+          'Выбор программы недоступен: не удалось загрузить список программ. Нажмите «Повторить» в блоке «Направления питания».';
+
+        if (orderProgramSelect.dataset.state === 'loading') {
+          unavailableMessage = 'Список программ ещё загружается, дождитесь окончания загрузки.';
+        } else if (orderProgramSelect.dataset.state === 'empty') {
+          unavailableMessage = 'Список программ пуст, оформление заказа временно недоступно.';
+        }
+
+        if (programErrorNode) {
+          programErrorNode.textContent = unavailableMessage;
+        }
+
+        orderProgramSelect.setAttribute('aria-invalid', 'true');
+        orderStatus.textContent = 'Заявка не отправлена: выбор программы питания сейчас недоступен.';
+        orderStatus.classList.add('order-form__status--error');
+      } else {
+        orderStatus.textContent = '';
+        orderStatus.classList.remove('order-form__status--error');
+      }
+
+      if (firstInvalid) {
+        firstInvalid.focus();
+      }
+
       return;
     }
 
@@ -364,6 +422,7 @@ if (orderForm && orderStatus && orderResult && orderJson) {
     orderJson.textContent = JSON.stringify(orderData, null, 2);
     orderResult.hidden = false;
     orderStatus.textContent = 'Заявка проверена и готова к отправке!';
+    orderStatus.classList.remove('order-form__status--error');
   });
 
   orderForm.addEventListener('reset', () => {
@@ -374,11 +433,16 @@ if (orderForm && orderStatus && orderResult && orderJson) {
       }
     });
 
+    if (orderProgramSelect) {
+      orderProgramSelect.removeAttribute('aria-invalid');
+    }
+
     orderForm.querySelectorAll('[data-error]').forEach((errorNode) => {
       errorNode.textContent = '';
     });
 
     orderStatus.textContent = '';
+    orderStatus.classList.remove('order-form__status--error');
     orderResult.hidden = true;
   });
 }

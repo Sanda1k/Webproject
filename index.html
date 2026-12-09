@@ -218,7 +218,7 @@
               </div>
 
               <div class="tariff-card__schedule">
-                <h4 class="tariff-card__subtitle">Меню на Понедельник:</h4>
+                <h4 class="tariff-card__subtitle">Пример меню на Понедельник (общий для всех тарифов):</h4>
                 <ul class="tariff-card__schedule-list">
                   <li class="tariff-card__schedule-item">
                     <span class="tariff-card__meal-time">Завтрак (7:00 - 9:00):</span>
@@ -296,37 +296,127 @@
             <h2 class="order-form-section__title">Оформить заказ</h2>
             <p class="order-form-section__description">Обсудите все детали заказа по телефону или укажите подробности онлайн.</p>
 
-            <form class="order-form" action="/order" method="post">
-              <div class="order-form__field">
+            <form class="order-form" action="/api/orders" method="post" novalidate data-order-form>
+              <div class="order-form__field" data-field>
                 <label class="order-form__label" for="client-name">Имя</label>
-                <input class="order-form__input" type="text" id="client-name" name="name" placeholder="Иван" autocomplete="name" required>
+                <input
+                  class="order-form__input"
+                  type="text"
+                  id="client-name"
+                  name="name"
+                  placeholder="Иван"
+                  autocomplete="name"
+                  required
+                  minlength="2"
+                  maxlength="50"
+                  aria-describedby="client-name-error"
+                >
+                <p class="order-form__error" id="client-name-error" data-error></p>
+              </div>
+              
+              <div class="order-form__field" data-field>
+                <label class="order-form__label" for="client-phone">Номер телефона</label>
+                <input
+                  class="order-form__input"
+                  type="tel"
+                  id="client-phone"
+                  name="phone"
+                  placeholder="+38 (097) 214-06-32"
+                  autocomplete="tel"
+                  required
+                  pattern="^\+?[0-9\s\-\(\)]{10,22}$"
+                  aria-describedby="client-phone-hint client-phone-error"
+                >
+                <p class="order-form__hint" id="client-phone-hint">От 10 до 15 цифр (можно использовать +, пробелы, скобки и дефисы)</p>
+                <p class="order-form__error" id="client-phone-error" data-error></p>
               </div>
 
-              <div class="order-form__field">
-                <label class="order-form__label" for="client-phone">Номер телефона</label>
-                <input class="order-form__input" type="tel" id="client-phone" name="phone" placeholder="0972140632" autocomplete="tel" required>
+              <div class="order-form__field" data-field>
+                <label class="order-form__label" for="order-program">Программа питания</label>
+                <select
+                  class="order-form__input"
+                  id="order-program"
+                  name="program"
+                  required
+                  disabled
+                  aria-describedby="order-program-status order-program-error"
+                  data-order-program
+                >
+                  <option value="">Загружаем программы…</option>
+                </select>
+                <p class="order-form__hint" id="order-program-status" role="status" data-order-program-status></p>
+                <p class="order-form__error" id="order-program-error" data-error></p>
+              </div>
+
+              <div class="order-form__field" data-field>
+                <label class="order-form__label" for="order-date">Дата начала доставки</label>
+                <input
+                  class="order-form__input"
+                  type="date"
+                  id="order-date"
+                  name="start_date"
+                  required
+                  aria-describedby="order-date-error"
+                >
+                <p class="order-form__error" id="order-date-error" data-error></p>
+              </div>
+
+              <div class="order-form__field" data-field>
+                <label class="order-form__label" for="order-days">Количество дней (от 1 до 30)</label>
+                <input
+                  class="order-form__input"
+                  type="number"
+                  id="order-days"
+                  name="days"
+                  value="7"
+                  min="1"
+                  max="30"
+                  step="1"
+                  inputmode="numeric"
+                  required
+                  aria-describedby="order-days-error"
+                >
+                <p class="order-form__error" id="order-days-error" data-error></p>
               </div>
 
               <fieldset class="order-form__fieldset">
                 <legend class="order-form__legend">Дополнительные опции</legend>
 
-                <div class="order-form__checkbox-group">
-                  <input class="order-form__checkbox" type="checkbox" id="test-day" name="test_day" value="discount_30">
-                  <label class="order-form__checkbox-label" for="test-day">Тест-день! Получить скидку -30%?</label>
+                <div class="order-form__field" data-field>
+                  <div class="order-form__checkbox-group">
+                    <input class="order-form__checkbox" type="checkbox" id="test-day" name="test_day" value="discount_30">
+                    <label class="order-form__checkbox-label" for="test-day">Тест-день! Получить скидку -30%?</label>
+                  </div>
                 </div>
 
-                <div class="order-form__checkbox-group">
-                  <input class="order-form__checkbox" type="checkbox" id="terms" name="terms_agreed" required>
-                  <label class="order-form__checkbox-label" for="terms">Согласен с условиями сотрудничества</label>
+                <div class="order-form__field" data-field>
+                  <div class="order-form__checkbox-group">
+                    <input
+                      class="order-form__checkbox"
+                      type="checkbox"
+                      id="terms"
+                      name="terms_agreed"
+                      required
+                      aria-describedby="terms-error"
+                    >
+                    <label class="order-form__checkbox-label" for="terms">Согласен с условиями сотрудничества</label>
+                  </div>
+                  <p class="order-form__error" id="terms-error" data-error></p>
                 </div>
               </fieldset>
 
               <div class="order-form__actions">
-                <button class="button button--secondary order-form__btn" type="submit" name="action" value="call">Заказ по телефону</button>
-                <span class="order-form__divider">ИЛИ</span>
-                <button class="button button--primary order-form__btn" type="submit" name="action" value="online">Онлайн заказ</button>
+                <button class="button button--secondary order-form__btn" type="reset">Очистить</button>
+                <button class="button button--primary order-form__btn" type="submit">Онлайн заказ</button>
               </div>
+
+              <p class="order-form__status" role="status" data-order-status></p>
             </form>
+
+            <div class="order-form__result" hidden data-order-result>
+              <h3 class="order-form__result-title">Данные заявки (JSON)</h3>
+              <pre class="order-form__result-code" data-order-json></pre>
+            </div>
           </section>
 
           <!-- Часто задаваемые вопросы -->

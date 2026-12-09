@@ -1192,3 +1192,38 @@
 .order-form__status--error {
   color: #d93025;
 }
+
+/* Панель пользователя в шапке и сообщение об ошибке входа */
+.auth-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-bar__name {
+  font-weight: 600;
+  color: #172433;
+}
+
+.auth-bar__form {
+  margin: 0;
+}
+
+.auth-bar__logout,
+.auth-bar__login-link {
+  padding: 8px 16px;
+}
+
+.auth-banner-error {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border: 1px solid #d93025;
+  border-radius: 10px;
+  background-color: #fff8f7;
+  color: #d93025;
+  font-weight: 600;
+}
+
+.order-form-section--member {
+  border: 2px solid #64d370;
+}

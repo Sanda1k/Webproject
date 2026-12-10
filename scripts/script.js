@@ -2,7 +2,7 @@
 
 /* 1. Загрузка направлений питания из data/categories.json в карточки и в <select> формы */
 
-const CATEGORIES_URL = 'data/categories.json';
+const CATEGORIES_URL = 'api/categories.php';
 
 const fetchCategories = async () => {
   const response = await fetch(CATEGORIES_URL);

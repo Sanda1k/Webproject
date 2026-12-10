@@ -296,7 +296,7 @@
             <h2 class="order-form-section__title">Оформить заказ</h2>
             <p class="order-form-section__description">Обсудите все детали заказа по телефону или укажите подробности онлайн.</p>
 
-            <form class="order-form" action="/api/orders" method="post" novalidate data-order-form>
+            <form class="order-form" action="api/orders.php" method="post" novalidate data-order-form>
               <div class="order-form__field" data-field>
                 <label class="order-form__label" for="client-name">Имя</label>
                 <input
@@ -414,8 +414,22 @@
             </form>
 
             <div class="order-form__result" hidden data-order-result>
-              <h3 class="order-form__result-title">Данные заявки (JSON)</h3>
+              <h3 class="order-form__result-title">Ответ сервера (заявка сохранена)</h3>
               <pre class="order-form__result-code" data-order-json></pre>
+            </div>
+
+            <div class="recent-orders" data-recent-orders>
+              <h3 class="recent-orders__title">Последние заявки</h3>
+              <p class="recent-orders__status" role="status" data-recent-orders-status></p>
+              <ul class="recent-orders__list" data-recent-orders-list></ul>
+
+              <template id="recent-order-template">
+                <li class="recent-orders__item">
+                  <strong class="recent-orders__client"></strong> —
+                  <span class="recent-orders__program"></span>
+                  (<span class="recent-orders__details"></span>)
+                </li>
+              </template>
             </div>
           </section>
 

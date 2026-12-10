@@ -7,9 +7,11 @@ Gastro Chef — сервис доставки здорового питания
 - Дизайн-макет проекта: https://www.figma.com/design/MacGFpmxh0nGZn3o5q3IzL/Gastro-Chef--?node-id=0-1&p=f&t=rCiXxnpMbZV3qzNF-0
 - Автор: Газизуллин Азат Рустемович
 
-Инструкция по запуску
-1. Склонировать репозиторий
-git clone https://github.com/Sanda1k/Webproject.git
-2. Перейти в рабочую ветку:
-git switch lab/02-html
-3. Открыть файл `index.html` в браузере (или через расширение Live Server в VS Code).
+## Запуск
+
+1. **Среда разработки:** проект проверен в GitHub Codespaces (PHP 8.4, MySQL 8.4, phpMyAdmin).
+2. **Настройки подключения:** скопировать `config/config.example.php` в `config/config.php` и при необходимости указать параметры MySQL (по умолчанию в Codespaces: `host = 127.0.0.1`, `port = 3306`, `name = gastro_chef`, `user = root`, `password = ''`).
+3. **Импорт базы данных:** выполнить SQL-файлы строго по порядку:
+   - `database/schema.sql` — создание базы `gastro_chef` и таблиц `categories`, `orders`;
+   - `database/seed.sql` — заполнение 6 направлений питания и стартовых заявок.
+4. **Запуск веб-сервера:** выполнить в корне проекта `php -S 0.0.0.0:8080` и открыть сайт на порту `8080`.

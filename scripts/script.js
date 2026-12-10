@@ -233,16 +233,62 @@ if (faqSearchInput && faqItems.length > 0 && faqStatus) {
   filterFaqItems();
 }
 
-/* 4. Сценарий 3: проверка формы заказа и сбор данных через FormData */
+/* 4. Сценарий 3: отправка формы заказа на сервер (POST) и список последних заявок (GET) */
+
+const ORDERS_URL = 'api/orders.php';
 
 const orderForm = document.querySelector('[data-order-form]');
 const orderResult = document.querySelector('[data-order-result]');
 const orderJson = document.querySelector('[data-order-json]');
+const recentOrdersList = document.querySelector('[data-recent-orders-list]');
+const recentOrdersStatus = document.querySelector('[data-recent-orders-status]');
+const recentOrderTemplate = document.querySelector('#recent-order-template');
+
+const createRecentOrderItem = (order) => {
+  const item = recentOrderTemplate.content.firstElementChild.cloneNode(true);
+  const testDayLabel = order.testDay ? ', тест-день' : '';
+
+  item.querySelector('.recent-orders__client').textContent = order.name;
+  item.querySelector('.recent-orders__program').textContent = order.programTitle;
+  item.querySelector('.recent-orders__details').textContent =
+    `старт ${order.startDate}, ${order.days} дн.${testDayLabel}`;
+
+  return item;
+};
+
+const loadRecentOrders = async () => {
+  if (!recentOrdersList || !recentOrdersStatus || !recentOrderTemplate) {
+    return;
+  }
+
+  recentOrdersStatus.textContent = 'Загружаем последние заявки…';
+
+  try {
+    const response = await fetch(ORDERS_URL);
+
+    if (!response.ok) {
+      throw new Error(`Сервер ответил ${response.status}`);
+    }
+
+    const orders = await response.json();
+    recentOrdersList.replaceChildren(...orders.map(createRecentOrderItem));
+    recentOrdersStatus.textContent = orders.length === 0 ? 'Заявок пока нет.' : '';
+  } catch (error) {
+    console.error('Не удалось загрузить заявки:', error);
+    recentOrdersStatus.textContent = 'Не удалось загрузить список последних заявок.';
+  }
+};
+
+if (recentOrdersList && recentOrdersStatus && recentOrderTemplate) {
+  loadRecentOrders();
+}
 
 if (orderForm && orderStatus && orderResult && orderJson) {
   const nameField = orderForm.elements.name;
   const phoneField = orderForm.elements.phone;
   const startDateField = orderForm.elements.start_date;
+  const submitButton = orderForm.querySelector('[type="submit"]');
+  let isSaving = false;
 
   const getTodayLocalIso = () => {
     const now = new Date();
@@ -352,6 +398,29 @@ if (orderForm && orderStatus && orderResult && orderJson) {
     return firstInvalid;
   };
 
+  const showServerErrors = (errors) => {
+    let firstInvalid = null;
+
+    Object.entries(errors).forEach(([fieldName, message]) => {
+      const field = orderForm.elements[fieldName];
+      if (!field || typeof message !== 'string') {
+        return;
+      }
+
+      const errorNode = field.closest('[data-field]')?.querySelector('[data-error]');
+      if (errorNode) {
+        errorNode.textContent = message;
+      }
+
+      field.setAttribute('aria-invalid', 'true');
+      if (!firstInvalid) {
+        firstInvalid = field;
+      }
+    });
+
+    return firstInvalid;
+  };
+
   const collectOrderData = () => {
     const formData = new FormData(orderForm);
 
@@ -366,6 +435,18 @@ if (orderForm && orderStatus && orderResult && orderJson) {
     };
   };
 
+  const saveOrder = async (orderData) => {
+    const response = await fetch(orderForm.getAttribute('action') || ORDERS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(orderData),
+    });
+
+    const data = await response.json().catch(() => null);
+
+    return { status: response.status, data };
+  };
+
   const handleFieldRevalidation = (event) => {
     const field = event.target;
     checkCustomOrderRules();
@@ -378,8 +459,13 @@ if (orderForm && orderStatus && orderResult && orderJson) {
   orderForm.addEventListener('input', handleFieldRevalidation);
   orderForm.addEventListener('change', handleFieldRevalidation);
 
-  orderForm.addEventListener('submit', (event) => {
+  orderForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+
+    if (isSaving) {
+      return;
+    }
+
     checkCustomOrderRules();
 
     const firstInvalid = validateForm();
@@ -418,11 +504,38 @@ if (orderForm && orderStatus && orderResult && orderJson) {
       return;
     }
 
-    const orderData = collectOrderData();
-    orderJson.textContent = JSON.stringify(orderData, null, 2);
-    orderResult.hidden = false;
-    orderStatus.textContent = 'Заявка проверена и готова к отправке!';
+    isSaving = true;
+    submitButton?.setAttribute('aria-disabled', 'true');
+    orderStatus.textContent = 'Отправляем заявку на сервер…';
     orderStatus.classList.remove('order-form__status--error');
+
+    try {
+      const { status: code, data } = await saveOrder(collectOrderData());
+
+      if (code === 201 && data) {
+        orderForm.reset();
+        orderJson.textContent = JSON.stringify(data, null, 2);
+        orderResult.hidden = false;
+        orderStatus.textContent = `Заявка №${data.id} для «${data.name}» сохранена!`;
+        orderStatus.classList.remove('order-form__status--error');
+        loadRecentOrders();
+      } else if (code === 422 && data && data.errors) {
+        orderResult.hidden = true;
+        orderStatus.textContent = data.error || 'Сервер не принял данные: исправьте отмеченные поля.';
+        orderStatus.classList.add('order-form__status--error');
+        showServerErrors(data.errors)?.focus();
+      } else {
+        throw new Error(`Сервер ответил ${code}`);
+      }
+    } catch (error) {
+      console.error('Не удалось сохранить заявку:', error);
+      orderResult.hidden = true;
+      orderStatus.textContent = 'Не удалось отправить заявку. Введённые данные сохранены — попробуйте ещё раз.';
+      orderStatus.classList.add('order-form__status--error');
+    } finally {
+      isSaving = false;
+      submitButton?.removeAttribute('aria-disabled');
+    }
   });
 
   orderForm.addEventListener('reset', () => {

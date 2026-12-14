@@ -31,8 +31,6 @@ function format_order(array $row): array
 {
     return [
         'id' => (int) $row['id'],
-        'name' => $row['client_name'],
-        'phone' => $row['phone'],
         'program' => $row['program'],
         'programTitle' => $row['program_title'],
         'startDate' => $row['start_date'],
@@ -45,7 +43,7 @@ function format_order(array $row): array
 function find_orders(PDO $pdo, int $limit = 10): array
 {
     $statement = $pdo->prepare(
-        'SELECT o.id, o.client_name, o.phone, o.start_date, o.days, o.test_day, o.created_at,
+        'SELECT o.id, o.start_date, o.days, o.test_day, o.created_at,
                 c.slug AS program, c.title AS program_title
          FROM orders AS o
          JOIN categories AS c ON c.id = o.category_id
@@ -61,7 +59,7 @@ function find_orders(PDO $pdo, int $limit = 10): array
 function find_order(PDO $pdo, int $id): ?array
 {
     $statement = $pdo->prepare(
-        'SELECT o.id, o.client_name, o.phone, o.start_date, o.days, o.test_day, o.created_at,
+        'SELECT o.id, o.start_date, o.days, o.test_day, o.created_at,
                 c.slug AS program, c.title AS program_title
          FROM orders AS o
          JOIN categories AS c ON c.id = o.category_id

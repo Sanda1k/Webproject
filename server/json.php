@@ -51,13 +51,15 @@ function read_json_body(): array
     }
 
     $raw = (string) file_get_contents('php://input');
-    $data = json_decode($raw, true);
+    $decoded = json_decode($raw, false);
 
-    if (!is_array($data)) {
+    if (!is_object($decoded)) {
         send_error(400, 'Тело запроса должно быть JSON-объектом');
     }
 
-    return $data;
+    $data = json_decode($raw, true);
+
+    return is_array($data) ? $data : [];
 }
 
 set_exception_handler(static function (Throwable $e): never {
@@ -70,7 +72,7 @@ set_exception_handler(static function (Throwable $e): never {
             $debugMessage = $e->getMessage();
         }
     } catch (Throwable) {
-        $debugMessage = $e->getMessage();
+        $debugMessage = null;
     }
 
     send_error(500, 'Внутренняя ошибка сервера', [], $debugMessage);

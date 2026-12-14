@@ -248,7 +248,7 @@ const createRecentOrderItem = (order) => {
   const item = recentOrderTemplate.content.firstElementChild.cloneNode(true);
   const testDayLabel = order.testDay ? ', тест-день' : '';
 
-  item.querySelector('.recent-orders__client').textContent = order.name;
+  item.querySelector('.recent-orders__id').textContent = `Заявка №${order.id}`;
   item.querySelector('.recent-orders__program').textContent = order.programTitle;
   item.querySelector('.recent-orders__details').textContent =
     `старт ${order.startDate}, ${order.days} дн.${testDayLabel}`;
@@ -307,16 +307,20 @@ if (orderForm && orderStatus && orderResult && orderJson) {
     if (phoneField) {
       const rawPhone = phoneField.value.trim();
       const digitsOnly = rawPhone.replace(/\D/g, '');
-      const hasInvalidDigitCount =
+
+      if (phoneField.value !== '' && rawPhone === '') {
+        phoneField.setCustomValidity('Номер телефона не может состоять из одних пробелов');
+      } else if (
         rawPhone !== '' &&
         !phoneField.validity.patternMismatch &&
-        (digitsOnly.length < 10 || digitsOnly.length > 15);
-
-      phoneField.setCustomValidity(
-        hasInvalidDigitCount
-          ? `Номер телефона должен содержать от 10 до 15 цифр (сейчас ${digitsOnly.length})`
-          : ''
-      );
+        (digitsOnly.length < 10 || digitsOnly.length > 15)
+      ) {
+        phoneField.setCustomValidity(
+          `Номер телефона должен содержать от 10 до 15 цифр (сейчас ${digitsOnly.length})`
+        );
+      } else {
+        phoneField.setCustomValidity('');
+      }
     }
 
     if (startDateField) {
@@ -516,7 +520,7 @@ if (orderForm && orderStatus && orderResult && orderJson) {
         orderForm.reset();
         orderJson.textContent = JSON.stringify(data, null, 2);
         orderResult.hidden = false;
-        orderStatus.textContent = `Заявка №${data.id} для «${data.name}» сохранена!`;
+        orderStatus.textContent = `Заявка №${data.id} (${data.programTitle}) сохранена!`;
         orderStatus.classList.remove('order-form__status--error');
         loadRecentOrders();
       } else if (code === 422 && data && data.errors) {

@@ -15,16 +15,12 @@ function send_json(int $status, mixed $data): never
     exit;
 }
 
-function send_error(int $status, string $message, array $errors = [], ?string $debug = null): never
+function send_error(int $status, string $message, array $errors = []): never
 {
     $payload = ['error' => $message];
 
     if ($errors !== []) {
         $payload['errors'] = $errors;
-    }
-
-    if ($debug !== null) {
-        $payload['debug'] = $debug;
     }
 
     send_json($status, $payload);
@@ -64,16 +60,5 @@ function read_json_body(): array
 
 set_exception_handler(static function (Throwable $e): never {
     error_log('Gastro Chef API error: ' . $e->getMessage());
-
-    $debugMessage = null;
-    try {
-        $config = load_config();
-        if (!empty($config['debug'])) {
-            $debugMessage = $e->getMessage();
-        }
-    } catch (Throwable) {
-        $debugMessage = null;
-    }
-
-    send_error(500, 'Внутренняя ошибка сервера', [], $debugMessage);
+    send_error(500, 'Внутренняя ошибка сервера');
 });

@@ -296,7 +296,7 @@
             <h2 class="order-form-section__title">Оформить заказ</h2>
             <p class="order-form-section__description">Обсудите все детали заказа по телефону или укажите подробности онлайн.</p>
 
-            <form class="order-form" action="/api/orders" method="post" novalidate data-order-form>
+            <form class="order-form" action="api/orders.php" method="post" novalidate data-order-form>
               <div class="order-form__field" data-field>
                 <label class="order-form__label" for="client-name">Имя</label>
                 <input
@@ -383,11 +383,19 @@
                 <legend class="order-form__legend">Дополнительные опции</legend>
 
                 <div class="order-form__field" data-field>
-                  <div class="order-form__checkbox-group">
-                    <input class="order-form__checkbox" type="checkbox" id="test-day" name="test_day" value="discount_30">
-                    <label class="order-form__checkbox-label" for="test-day">Тест-день! Получить скидку -30%?</label>
-                  </div>
-                </div>
+              <div class="order-form__checkbox-group">
+                <input
+                  class="order-form__checkbox"
+                  type="checkbox"
+                  id="test-day"
+                  name="test_day"
+                  value="discount_30"
+                  aria-describedby="test-day-error"
+                >
+                <label class="order-form__checkbox-label" for="test-day">Тест-день! Получить скидку -30%?</label>
+              </div>
+              <p class="order-form__error" id="test-day-error" data-error></p>
+            </div>
 
                 <div class="order-form__field" data-field>
                   <div class="order-form__checkbox-group">
@@ -414,8 +422,22 @@
             </form>
 
             <div class="order-form__result" hidden data-order-result>
-              <h3 class="order-form__result-title">Данные заявки (JSON)</h3>
+              <h3 class="order-form__result-title">Ответ сервера (заявка сохранена)</h3>
               <pre class="order-form__result-code" data-order-json></pre>
+            </div>
+
+            <div class="recent-orders" data-recent-orders>
+              <h3 class="recent-orders__title">Последние заявки</h3>
+              <p class="recent-orders__status" role="status" data-recent-orders-status></p>
+              <ul class="recent-orders__list" data-recent-orders-list></ul>
+
+              <template id="recent-order-template">
+                <li class="recent-orders__item">
+                  <strong class="recent-orders__id"></strong> —
+                  <span class="recent-orders__program"></span>
+                  (<span class="recent-orders__details"></span>)
+                </li>
+              </template>
             </div>
           </section>
 

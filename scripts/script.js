@@ -1,6 +1,15 @@
 'use strict';
 
-/* 1. Загрузка направлений питания из data/categories.json в карточки и в <select> формы */
+/* Состояние сессии и CSRF-токена (используется при отправке заказа и авторизации) */
+const authState = {
+  user: null,
+  csrfToken: '',
+  loaded: false,
+};
+
+const GUEST_ORDER_PROMPT = 'Войдите в аккаунт, чтобы отправить заявку. Введённые данные сохранены.';
+
+/* 1. Загрузка направлений питания из api/categories.php в карточки и в <select> формы */
 
 const CATEGORIES_URL = 'api/categories.php';
 
@@ -62,7 +71,11 @@ if (categoriesList && categoriesStatus && categoriesRetry && categoryTemplate) {
       programErrorNode.textContent = '';
     }
 
-    if (orderStatus && orderStatus.classList.contains('order-form__status--error')) {
+    if (
+      orderStatus
+      && orderStatus.classList.contains('order-form__status--error')
+      && orderStatus.dataset.authPrompt !== 'true'
+    ) {
       orderStatus.textContent = '';
       orderStatus.classList.remove('order-form__status--error');
     }
@@ -440,9 +453,15 @@ if (orderForm && orderStatus && orderResult && orderJson) {
   };
 
   const saveOrder = async (orderData) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authState.csrfToken) {
+      headers['X-CSRF-Token'] = authState.csrfToken;
+    }
+
     const response = await fetch(orderForm.getAttribute('action') || ORDERS_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      headers,
       body: JSON.stringify(orderData),
     });
 
@@ -477,6 +496,7 @@ if (orderForm && orderStatus && orderResult && orderJson) {
 
     if (firstInvalid || isProgramUnavailable) {
       orderResult.hidden = true;
+      delete orderStatus.dataset.authPrompt;
 
       if (isProgramUnavailable) {
         const programErrorNode = orderProgramSelect.closest('[data-field]')?.querySelector('[data-error]');
@@ -508,8 +528,22 @@ if (orderForm && orderStatus && orderResult && orderJson) {
       return;
     }
 
+    if (!authState.loaded) {
+      await loadSession();
+    }
+
+    if (!authState.user) {
+      orderResult.hidden = true;
+      orderStatus.textContent = GUEST_ORDER_PROMPT;
+      orderStatus.classList.add('order-form__status--error');
+      orderStatus.dataset.authPrompt = 'true';
+      openAuthModal('login');
+      return;
+    }
+
     isSaving = true;
     submitButton?.setAttribute('aria-disabled', 'true');
+    delete orderStatus.dataset.authPrompt;
     orderStatus.textContent = 'Отправляем заявку на сервер…';
     orderStatus.classList.remove('order-form__status--error');
 
@@ -528,6 +562,18 @@ if (orderForm && orderStatus && orderResult && orderJson) {
         orderStatus.textContent = data.error || 'Сервер не принял данные: исправьте отмеченные поля.';
         orderStatus.classList.add('order-form__status--error');
         showServerErrors(data.errors)?.focus();
+      } else if (code === 401) {
+        orderResult.hidden = true;
+        orderStatus.textContent = data?.error || GUEST_ORDER_PROMPT;
+        orderStatus.classList.add('order-form__status--error');
+        orderStatus.dataset.authPrompt = 'true';
+        await loadSession();
+        openAuthModal('login');
+      } else if (code === 403) {
+        orderResult.hidden = true;
+        orderStatus.textContent = data?.error || 'Сессия обновилась. Повторите отправку заявки.';
+        orderStatus.classList.add('order-form__status--error');
+        await loadSession();
       } else {
         throw new Error(`Сервер ответил ${code}`);
       }
@@ -558,8 +604,457 @@ if (orderForm && orderStatus && orderResult && orderJson) {
       errorNode.textContent = '';
     });
 
+    delete orderStatus.dataset.authPrompt;
     orderStatus.textContent = '';
     orderStatus.classList.remove('order-form__status--error');
     orderResult.hidden = true;
   });
 }
+
+/* 5. Авторизация и сессия (практика №8) */
+
+const SESSION_URL = 'api/session.php';
+const LOGIN_URL = 'api/login.php';
+const REGISTER_URL = 'api/register.php';
+const LOGOUT_URL = 'api/logout.php';
+
+const authGuestBlock = document.querySelector('[data-auth-guest]');
+const authUserBlock = document.querySelector('[data-auth-user]');
+const authUsernameNode = document.querySelector('[data-auth-username]');
+const orderAuthNotice = document.querySelector('[data-order-auth-notice]');
+const logoutButton = document.querySelector('[data-logout-btn]');
+const authModal = document.querySelector('[data-auth-modal]');
+const authTitle = document.querySelector('[data-auth-title]');
+const authTabs = document.querySelectorAll('[data-auth-tab]');
+const authPanels = document.querySelectorAll('[data-auth-panel]');
+const loginForm = document.querySelector('[data-login-form]');
+const loginStatus = document.querySelector('[data-login-status]');
+const registerForm = document.querySelector('[data-register-form]');
+const registerStatus = document.querySelector('[data-register-status]');
+
+let isAuthBusy = false;
+
+const setAuthStatus = (node, message, isError = false) => {
+  if (!node) {
+    return;
+  }
+
+  node.textContent = message;
+  node.classList.toggle('order-form__status--error', isError);
+};
+
+const clearAuthFormErrors = (form) => {
+  if (!form) {
+    return;
+  }
+
+  form.querySelectorAll('[data-error]').forEach((node) => {
+    node.textContent = '';
+  });
+
+  Array.from(form.elements).forEach((field) => {
+    if (field.removeAttribute) {
+      field.removeAttribute('aria-invalid');
+    }
+  });
+};
+
+const showAuthFormErrors = (form, errors) => {
+  if (!form || !errors) {
+    return null;
+  }
+
+  clearAuthFormErrors(form);
+  let firstInvalid = null;
+
+  Object.entries(errors).forEach(([fieldName, message]) => {
+    const field = form.elements[fieldName];
+    if (!field || typeof message !== 'string') {
+      return;
+    }
+
+    field.setAttribute('aria-invalid', 'true');
+    const errorNode = field.closest('[data-field]')?.querySelector('[data-error]');
+    if (errorNode) {
+      errorNode.textContent = message;
+    }
+
+    if (!firstInvalid) {
+      firstInvalid = field;
+    }
+  });
+
+  return firstInvalid;
+};
+
+const renderAuthUI = () => {
+  const isLoggedIn = Boolean(authState.user);
+
+  if (authGuestBlock) {
+    authGuestBlock.hidden = isLoggedIn;
+  }
+
+  if (authUserBlock) {
+    authUserBlock.hidden = !isLoggedIn;
+  }
+
+  if (authUsernameNode) {
+    authUsernameNode.textContent = isLoggedIn
+      ? authState.user.name || authState.user.login
+      : '';
+
+    if (isLoggedIn && authState.user.login) {
+      authUsernameNode.title = `Аккаунт: ${authState.user.login}`;
+    } else {
+      authUsernameNode.removeAttribute('title');
+    }
+  }
+
+  if (orderAuthNotice) {
+    orderAuthNotice.hidden = isLoggedIn;
+  }
+
+  if (isLoggedIn && orderStatus && orderStatus.dataset.authPrompt === 'true') {
+    delete orderStatus.dataset.authPrompt;
+    orderStatus.textContent = '';
+    orderStatus.classList.remove('order-form__status--error');
+  }
+};
+
+const loadSession = async () => {
+  try {
+    const response = await fetch(SESSION_URL, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      throw new Error(`Session HTTP ${response.status}`);
+    }
+
+    authState.user = data.user || null;
+    authState.csrfToken = typeof data.csrfToken === 'string' ? data.csrfToken : '';
+    authState.loaded = true;
+  } catch (error) {
+    console.error('Не удалось загрузить сессию:', error);
+    authState.user = null;
+    authState.csrfToken = '';
+    authState.loaded = true;
+  }
+
+  renderAuthUI();
+};
+
+const switchAuthTab = (mode) => {
+  const activeMode = mode === 'register' ? 'register' : 'login';
+
+  authTabs.forEach((tab) => {
+    const isActive = tab.dataset.authTab === activeMode;
+    tab.classList.toggle('auth-modal__tab--active', isActive);
+    tab.setAttribute('aria-selected', String(isActive));
+  });
+
+  authPanels.forEach((panel) => {
+    panel.hidden = panel.dataset.authPanel !== activeMode;
+  });
+
+  if (authTitle) {
+    authTitle.textContent = activeMode === 'register' ? 'Регистрация' : 'Вход в аккаунт';
+  }
+};
+
+function openAuthModal(mode = 'login') {
+  if (!authModal) {
+    return;
+  }
+
+  clearAuthFormErrors(loginForm);
+  clearAuthFormErrors(registerForm);
+  setAuthStatus(loginStatus, '');
+  setAuthStatus(registerStatus, '');
+  switchAuthTab(mode);
+
+  if (!authModal.open) {
+    authModal.showModal();
+  }
+
+  const targetForm = mode === 'register' ? registerForm : loginForm;
+  targetForm?.querySelector('input')?.focus();
+}
+
+const closeAuthModal = () => {
+  if (authModal && authModal.open) {
+    authModal.close();
+  }
+};
+
+const postAuthJson = async (url, payload) => {
+  if (!authState.csrfToken) {
+    await loadSession();
+  }
+
+  const headers = { 'Content-Type': 'application/json' };
+  if (authState.csrfToken) {
+    headers['X-CSRF-Token'] = authState.csrfToken;
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json().catch(() => null);
+  return { status: response.status, data };
+};
+
+const validateRegistrationClient = (values) => {
+  const errors = {};
+  const nameLen = Array.from(values.name).length;
+
+  if (nameLen < 2 || nameLen > 80) {
+    errors.name = 'Имя: от 2 до 80 символов';
+  }
+
+  if (!/^[a-z0-9_-]{3,32}$/.test(values.login)) {
+    errors.login = 'Логин: 3–32 латинских буквы, цифры, - или _';
+  }
+
+  if (
+    !values.email
+    || values.email.length > 254
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)
+  ) {
+    errors.email = 'Укажите корректный email';
+  }
+
+  const passwordChars = Array.from(values.password).length;
+  const passwordBytes = new TextEncoder().encode(values.password).length;
+  if (passwordChars < 12 || passwordBytes > 72 || values.password.includes('\0')) {
+    errors.password = 'Пароль: минимум 12 символов, максимум 72 байта UTF-8, без нулевого байта';
+  }
+
+  if (values.password !== values.passwordRepeat) {
+    errors.passwordRepeat = 'Пароли не совпадают';
+  }
+
+  return errors;
+};
+
+document.querySelectorAll('[data-open-auth]').forEach((button) => {
+  button.addEventListener('click', () => {
+    openAuthModal(button.dataset.openAuth);
+  });
+});
+
+document.querySelector('[data-close-auth]')?.addEventListener('click', closeAuthModal);
+
+authModal?.addEventListener('click', (event) => {
+  if (event.target === authModal) {
+    closeAuthModal();
+  }
+});
+
+authTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    clearAuthFormErrors(loginForm);
+    clearAuthFormErrors(registerForm);
+    setAuthStatus(loginStatus, '');
+    setAuthStatus(registerStatus, '');
+    switchAuthTab(tab.dataset.authTab);
+  });
+});
+
+[loginForm, registerForm].forEach((form) => {
+  form?.addEventListener('input', (event) => {
+    const field = event.target;
+    if (!field || !field.name) {
+      return;
+    }
+
+    field.removeAttribute('aria-invalid');
+    const errorNode = field.closest('[data-field]')?.querySelector('[data-error]');
+    if (errorNode) {
+      errorNode.textContent = '';
+    }
+  });
+});
+
+loginForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (isAuthBusy) {
+    return;
+  }
+
+  clearAuthFormErrors(loginForm);
+  const formData = new FormData(loginForm);
+  const payload = {
+    login: String(formData.get('login') ?? '').trim().toLowerCase(),
+    password: String(formData.get('password') ?? ''),
+  };
+
+  const clientErrors = {};
+  if (!payload.login) {
+    clientErrors.login = 'Введите логин';
+  }
+  if (!payload.password) {
+    clientErrors.password = 'Введите пароль';
+  }
+
+  if (Object.keys(clientErrors).length > 0) {
+    showAuthFormErrors(loginForm, clientErrors)?.focus();
+    setAuthStatus(loginStatus, 'Заполните логин и пароль', true);
+    return;
+  }
+
+  const submitButton = loginForm.querySelector('[type="submit"]');
+  isAuthBusy = true;
+  submitButton?.setAttribute('aria-disabled', 'true');
+  setAuthStatus(loginStatus, 'Выполняем вход...');
+
+  try {
+    const { status, data } = await postAuthJson(LOGIN_URL, payload);
+
+    if (status === 200 && data && data.user && typeof data.csrfToken === 'string') {
+      authState.user = data.user;
+      authState.csrfToken = data.csrfToken;
+      authState.loaded = true;
+      loginForm.reset();
+      setAuthStatus(loginStatus, '');
+      renderAuthUI();
+      closeAuthModal();
+    } else if (status === 422 && data && data.errors) {
+      showAuthFormErrors(loginForm, data.errors)?.focus();
+      setAuthStatus(loginStatus, data.error || 'Проверьте логин и пароль', true);
+    } else if (status === 401) {
+      setAuthStatus(loginStatus, data?.error || 'Неверный логин или пароль', true);
+    } else if (status === 403) {
+      await loadSession();
+      setAuthStatus(loginStatus, data?.error || 'Сессия обновилась. Повторите вход.', true);
+    } else {
+      throw new Error(`Login HTTP ${status}`);
+    }
+  } catch (error) {
+    console.error('Ошибка входа:', error);
+    setAuthStatus(loginStatus, 'Не удалось выполнить вход. Попробуйте ещё раз.', true);
+  } finally {
+    isAuthBusy = false;
+    submitButton?.removeAttribute('aria-disabled');
+  }
+});
+
+registerForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (isAuthBusy) {
+    return;
+  }
+
+  clearAuthFormErrors(registerForm);
+  const formData = new FormData(registerForm);
+  const payload = {
+    name: String(formData.get('name') ?? '').trim(),
+    login: String(formData.get('login') ?? '').trim().toLowerCase(),
+    email: String(formData.get('email') ?? '').trim().toLowerCase(),
+    password: String(formData.get('password') ?? ''),
+    passwordRepeat: String(formData.get('passwordRepeat') ?? ''),
+  };
+
+  const clientErrors = validateRegistrationClient(payload);
+  if (Object.keys(clientErrors).length > 0) {
+    showAuthFormErrors(registerForm, clientErrors)?.focus();
+    setAuthStatus(registerStatus, 'Проверьте данные регистрации', true);
+    return;
+  }
+
+  const submitButton = registerForm.querySelector('[type="submit"]');
+  isAuthBusy = true;
+  submitButton?.setAttribute('aria-disabled', 'true');
+  setAuthStatus(registerStatus, 'Создаём аккаунт...');
+
+  try {
+    const { status, data } = await postAuthJson(REGISTER_URL, payload);
+
+    if (status === 201) {
+      const createdLogin = payload.login;
+      registerForm.reset();
+      setAuthStatus(registerStatus, '');
+      switchAuthTab('login');
+
+      if (loginForm && loginForm.elements.login) {
+        loginForm.elements.login.value = createdLogin;
+      }
+
+      setAuthStatus(loginStatus, data?.message || 'Аккаунт создан. Теперь войдите.');
+      loginForm?.elements.password?.focus();
+    } else if (status === 422 && data && data.errors) {
+      showAuthFormErrors(registerForm, data.errors)?.focus();
+      setAuthStatus(registerStatus, data.error || 'Проверьте данные регистрации', true);
+    } else if (status === 409) {
+      setAuthStatus(registerStatus, data?.error || 'Логин или email уже используется', true);
+    } else if (status === 403) {
+      await loadSession();
+      setAuthStatus(registerStatus, data?.error || 'Сессия обновилась. Повторите попытку.', true);
+    } else {
+      throw new Error(`Register HTTP ${status}`);
+    }
+  } catch (error) {
+    console.error('Ошибка регистрации:', error);
+    setAuthStatus(registerStatus, 'Не удалось создать аккаунт. Попробуйте ещё раз.', true);
+  } finally {
+    isAuthBusy = false;
+    submitButton?.removeAttribute('aria-disabled');
+  }
+});
+
+logoutButton?.addEventListener('click', async () => {
+  if (isAuthBusy) {
+    return;
+  }
+
+  isAuthBusy = true;
+  logoutButton.setAttribute('aria-disabled', 'true');
+
+  try {
+    if (!authState.csrfToken) {
+      await loadSession();
+    }
+
+    const headers = {};
+    if (authState.csrfToken) {
+      headers['X-CSRF-Token'] = authState.csrfToken;
+    }
+
+    const response = await fetch(LOGOUT_URL, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+    });
+
+    if (response.status === 403) {
+      await loadSession();
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(`Logout HTTP ${response.status}`);
+    }
+
+    authState.user = null;
+    authState.csrfToken = '';
+    authState.loaded = true;
+    if (orderResult) {
+      orderResult.hidden = true;
+    }
+    renderAuthUI();
+    await loadSession();
+  } catch (error) {
+    console.error('Ошибка выхода:', error);
+  } finally {
+    isAuthBusy = false;
+    logoutButton.removeAttribute('aria-disabled');
+  }
+});
+
+loadSession();

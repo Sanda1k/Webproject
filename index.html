@@ -50,6 +50,17 @@
           </div>
 
           <a class="sticky-nav__phone" href="tel:+380689494919">+38 (068) 949-49-19</a>
+
+          <div class="auth-bar" data-auth-bar>
+            <div class="auth-bar__guest" data-auth-guest>
+              <button class="auth-bar__btn auth-bar__btn--login" type="button" data-open-auth="login">Войти</button>
+              <button class="auth-bar__btn auth-bar__btn--register" type="button" data-open-auth="register">Регистрация</button>
+            </div>
+            <div class="auth-bar__user" data-auth-user hidden>
+              <span class="auth-bar__name" data-auth-username></span>
+              <button class="auth-bar__btn auth-bar__btn--logout" type="button" data-logout-btn>Выйти</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -296,6 +307,14 @@
             <h2 class="order-form-section__title">Оформить заказ</h2>
             <p class="order-form-section__description">Обсудите все детали заказа по телефону или укажите подробности онлайн.</p>
 
+            <div class="auth-notice" data-order-auth-notice hidden>
+              <p class="auth-notice__text">Чтобы оформить онлайн-заказ, войдите в аккаунт или зарегистрируйтесь.</p>
+              <div class="auth-notice__actions">
+                <button class="button button--primary auth-notice__btn" type="button" data-open-auth="login">Войти</button>
+                <button class="button button--secondary auth-notice__btn" type="button" data-open-auth="register">Регистрация</button>
+              </div>
+            </div>
+
             <form class="order-form" action="api/orders.php" method="post" novalidate data-order-form>
               <div class="order-form__field" data-field>
                 <label class="order-form__label" for="client-name">Имя</label>
@@ -313,7 +332,7 @@
                 >
                 <p class="order-form__error" id="client-name-error" data-error></p>
               </div>
-              
+
               <div class="order-form__field" data-field>
                 <label class="order-form__label" for="client-phone">Номер телефона</label>
                 <input
@@ -383,19 +402,19 @@
                 <legend class="order-form__legend">Дополнительные опции</legend>
 
                 <div class="order-form__field" data-field>
-              <div class="order-form__checkbox-group">
-                <input
-                  class="order-form__checkbox"
-                  type="checkbox"
-                  id="test-day"
-                  name="test_day"
-                  value="discount_30"
-                  aria-describedby="test-day-error"
-                >
-                <label class="order-form__checkbox-label" for="test-day">Тест-день! Получить скидку -30%?</label>
-              </div>
-              <p class="order-form__error" id="test-day-error" data-error></p>
-            </div>
+                  <div class="order-form__checkbox-group">
+                    <input
+                      class="order-form__checkbox"
+                      type="checkbox"
+                      id="test-day"
+                      name="test_day"
+                      value="discount_30"
+                      aria-describedby="test-day-error"
+                    >
+                    <label class="order-form__checkbox-label" for="test-day">Тест-день! Получить скидку -30%?</label>
+                  </div>
+                  <p class="order-form__error" id="test-day-error" data-error></p>
+                </div>
 
                 <div class="order-form__field" data-field>
                   <div class="order-form__checkbox-group">
@@ -561,6 +580,157 @@
         </address>
       </div>
     </footer>
+
+    <!-- Модальное окно входа и регистрации -->
+    <dialog class="auth-modal" id="auth-modal" aria-labelledby="auth-modal-title" data-auth-modal>
+      <div class="auth-modal__inner">
+        <div class="auth-modal__header">
+          <h2 class="auth-modal__title" id="auth-modal-title" data-auth-title>Вход в аккаунт</h2>
+          <button class="auth-modal__close" type="button" aria-label="Закрыть окно" data-close-auth>&times;</button>
+        </div>
+
+        <div class="auth-modal__tabs" role="tablist" aria-label="Вход или регистрация">
+          <button
+            class="auth-modal__tab auth-modal__tab--active"
+            type="button"
+            role="tab"
+            id="auth-tab-login"
+            aria-selected="true"
+            aria-controls="auth-panel-login"
+            data-auth-tab="login"
+          >Вход</button>
+          <button
+            class="auth-modal__tab"
+            type="button"
+            role="tab"
+            id="auth-tab-register"
+            aria-selected="false"
+            aria-controls="auth-panel-register"
+            data-auth-tab="register"
+          >Регистрация</button>
+        </div>
+
+        <div class="auth-modal__panel" id="auth-panel-login" role="tabpanel" aria-labelledby="auth-tab-login" data-auth-panel="login">
+          <form class="auth-modal__form" action="api/login.php" method="post" novalidate data-login-form>
+            <div class="order-form__field" data-field>
+              <label class="order-form__label" for="login-username">Логин</label>
+              <input
+                class="order-form__input"
+                type="text"
+                id="login-username"
+                name="login"
+                autocomplete="username"
+                required
+                aria-describedby="login-username-error"
+              >
+              <p class="order-form__error" id="login-username-error" data-error></p>
+            </div>
+
+            <div class="order-form__field" data-field>
+              <label class="order-form__label" for="login-password">Пароль</label>
+              <input
+                class="order-form__input"
+                type="password"
+                id="login-password"
+                name="password"
+                autocomplete="current-password"
+                required
+                aria-describedby="login-password-error"
+              >
+              <p class="order-form__error" id="login-password-error" data-error></p>
+            </div>
+
+            <button class="button button--primary auth-modal__submit" type="submit">Войти</button>
+            <p class="order-form__status auth-modal__status" role="status" data-login-status></p>
+          </form>
+        </div>
+
+        <div class="auth-modal__panel" id="auth-panel-register" role="tabpanel" aria-labelledby="auth-tab-register" data-auth-panel="register" hidden>
+          <form class="auth-modal__form" action="api/register.php" method="post" novalidate data-register-form>
+            <div class="order-form__field" data-field>
+              <label class="order-form__label" for="reg-name">Имя</label>
+              <input
+                class="order-form__input"
+                type="text"
+                id="reg-name"
+                name="name"
+                autocomplete="name"
+                required
+                minlength="2"
+                maxlength="80"
+                aria-describedby="reg-name-error"
+              >
+              <p class="order-form__error" id="reg-name-error" data-error></p>
+            </div>
+
+            <div class="order-form__field" data-field>
+              <label class="order-form__label" for="reg-login">Логин</label>
+              <input
+                class="order-form__input"
+                type="text"
+                id="reg-login"
+                name="login"
+                placeholder="3–32 символа: латиница, цифры, - или _"
+                autocomplete="username"
+                required
+                minlength="3"
+                maxlength="32"
+                aria-describedby="reg-login-error"
+              >
+              <p class="order-form__error" id="reg-login-error" data-error></p>
+            </div>
+
+            <div class="order-form__field" data-field>
+              <label class="order-form__label" for="reg-email">Email</label>
+              <input
+                class="order-form__input"
+                type="email"
+                id="reg-email"
+                name="email"
+                autocomplete="email"
+                required
+                maxlength="254"
+                aria-describedby="reg-email-error"
+              >
+              <p class="order-form__error" id="reg-email-error" data-error></p>
+            </div>
+
+            <div class="order-form__field" data-field>
+              <label class="order-form__label" for="reg-password">Пароль</label>
+              <input
+                class="order-form__input"
+                type="password"
+                id="reg-password"
+                name="password"
+                placeholder="Минимум 12 символов"
+                autocomplete="new-password"
+                required
+                minlength="12"
+                aria-describedby="reg-password-error"
+              >
+              <p class="order-form__error" id="reg-password-error" data-error></p>
+            </div>
+
+            <div class="order-form__field" data-field>
+              <label class="order-form__label" for="reg-password-repeat">Повторите пароль</label>
+              <input
+                class="order-form__input"
+                type="password"
+                id="reg-password-repeat"
+                name="passwordRepeat"
+                autocomplete="new-password"
+                required
+                aria-describedby="reg-password-repeat-error"
+              >
+              <p class="order-form__error" id="reg-password-repeat-error" data-error></p>
+            </div>
+
+            <button class="button button--primary auth-modal__submit" type="submit">Создать аккаунт</button>
+            <p class="order-form__status auth-modal__status" role="status" data-register-status></p>
+          </form>
+        </div>
+      </div>
+    </dialog>
 
   </body>
 </html>

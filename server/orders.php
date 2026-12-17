@@ -156,14 +156,22 @@ function validate_order(PDO $pdo, array $input): array
     return [$order, $errors];
 }
 
-function insert_order(PDO $pdo, array $order): int
+function insert_order(PDO $pdo, array $order, int $userId): int
 {
     $statement = $pdo->prepare(
-        'INSERT INTO orders (category_id, client_name, phone, start_date, days, test_day)
-         VALUES (:category_id, :client_name, :phone, :start_date, :days, :test_day)'
+        'INSERT INTO orders (category_id, client_name, phone, start_date, days, test_day, user_id)
+         VALUES (:category_id, :client_name, :phone, :start_date, :days, :test_day, :user_id)'
     );
 
-    $statement->execute($order);
+    $statement->execute([
+        'category_id' => $order['category_id'],
+        'client_name' => $order['client_name'],
+        'phone' => $order['phone'],
+        'start_date' => $order['start_date'],
+        'days' => $order['days'],
+        'test_day' => $order['test_day'],
+        'user_id' => $userId,
+    ]);
 
     return (int) $pdo->lastInsertId();
 }

@@ -11,4 +11,5 @@ return [
         'password' => '',
     ],
     'debug' => false,
+    'session_secure' => null,
 ];
